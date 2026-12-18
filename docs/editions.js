@@ -132,7 +132,7 @@ function install({byId,gameSpec,prompts,advanced,tasks}){
    ])tasks.push({id:theme+'-'+cat,cat,sec,task,test,materials,theme,judge:'objective',mode:'pairs or teams'});
  }
  for(const [id,d] of Object.entries(formats)){
-   gameSpec(id,'guided',...d.slice(0,6),{minTime:id==='reverse'?5:8,maxTime:25,typical:id==='reverse'?8:12,minPlayers:2,maxPlayers:20,reading:id==='court'||id==='committee'?2:1,req:[[]],levels:['A2','B1','B2','C1'],autonomy:4,host:'flexible',desc:d[0],themes:[...themes]});
+   gameSpec(id,'guided',...d.slice(0,6),{minTime:['reverse','loop'].includes(id)?5:8,maxTime:id==='loop'?30:25,typical:id==='reverse'?8:12,minPlayers:2,maxPlayers:20,reading:id==='court'||id==='committee'?2:1,req:[[]],levels:['A2','B1','B2','C1'],autonomy:4,host:'flexible',desc:d[0],themes:[...themes]});
  }
  for(const [id,sets] of Object.entries(packs)){
    const original=prompts[id]?.general;

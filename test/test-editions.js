@@ -8,6 +8,7 @@ const teacher=html.split('const ED=')[1].split('render();\nwindow.AD_TEST=')[0];
 const noop=()=>{},sandbox={window:{ADEditions:ed,scrollTo:noop},document:{querySelector:()=>null,querySelectorAll:()=>[],addEventListener:noop},setInterval:noop,clearTimeout:noop,setTimeout:noop,console};
 vm.createContext(sandbox);vm.runInContext('const ED='+teacher+'\nthis.getRound=makeRound;this.catalogue=BY_ID;this.draw=renderRound;this.printCards=privatePrint;this.plan=generatePlan;this.check=compatible;',sandbox);
 const playable=E.catalog.filter(a=>a.status!=='idea'),themes=['general','christmas','newyear'];
+assert.equal(E.byId.loop.minTime,5,'Keep existing five-minute Time Loop slots valid');
 let projections=0,rounds=0,solutions=0,stages=0;
 const json=JSON.stringify;
 const config=(level,n,theme,challenge='normal')=>E.cleanConfig({level,students:n,theme,challenge,duration:60,reading:'any',resources:{paper:true,screen:true,print:true,private:true,phones:true,dice:true,extra:true}});
