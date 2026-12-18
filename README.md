@@ -19,5 +19,13 @@ Teacher: sign in with GitHub (only the owner's GitHub identity is accepted in th
 - GitHub Pages should serve main /docs. No deployment of the old Firebase Functions build.
 - The Spark quota is finite. Avoid running unrelated large workloads or many simultaneous classrooms in this project; close rooms after use. Anonymous accounts can accumulate; clean old unused accounts manually in Firebase if needed. No automatic billing.
 
+## Connection troubleshooting
+- The join screen reports sign-in, database connection and room-request progress. Errors remain visible near the top of the viewport until dismissed or a successful action replaces them.
+- Give slower connections time: the application allows up to 65 seconds for the database connection, including an alternate HTTPS long-polling attempt when the SDK supports it. A room reply has a separate timeout. Do not repeatedly press Join.
+- If the connection still fails, try another Wi-Fi network or mobile data, or open the join link with `&transport=poll` (or `?transport=poll` if it has no query string). This forces Firebase's supported HTTPS transport when available. Ask the teacher to verify the launcher is open and connected. Firewalls, VPNs, content blockers or quotas can still prevent access.
+- If the browser disallows persistent storage, session or memory authentication can be used; save the private recovery code before closing or refreshing a tab.
+
 ## Tests
 Run `node test/test-core.js` and `node test/test-transport.js` (Node 22+). Tests exercise the game engine, classroom flows, role-specific actions, private projections and workspace conflicts. They do not replace live Firebase security-rules simulation and real multi-device testing.
+
+Optional mobile browser regression tests: `node test/test-browser.js` with Playwright and a working Chromium executable (`CHROMIUM=/path/to/chrome`). Uses a local mocked Firebase transport, not production credentials.
