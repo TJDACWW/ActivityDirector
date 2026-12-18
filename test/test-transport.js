@@ -21,3 +21,21 @@ assert.equal(req('restored','recover',room.code,{recoveryCode:rec[0]}).status,20
 assert.equal(req('p0','action','',{act:'ready'}).status,401);
 apply('/api/admin/close',{});assert.deepEqual(live.views,{});assert.equal(live.door,null);assert.equal(live.grants,null);
 console.log('PASS browser engine, SHA-256, mailbox admission, private projections, display isolation, recovery, closure');
+
+// Firebase can initially invoke a transaction with a null local cache even
+// though the server already holds a workspace. A genuine conflict must not be
+// confused with that first speculative callback.
+(async()=>{
+ const existing={revision:3,data:{version:1,config:{},plan:[],profiles:[],feedback:[],history:[]},lastId:'previous'};
+ let committed;
+ const db={ref(path){assert.equal(path,'ad/workspace');return {async transaction(fn){
+   assert.equal(fn(null),null,'must not abort the speculative transaction');
+   committed=JSON.parse(fn(JSON.stringify(existing)));
+   return {committed:true};
+ }};}};
+ const wrapped={ref(path){return path==='ad/live'?{}:db.ref(path);}};
+ const ctrl=ADAuthority.attach(wrapped,{uid:'teacher'},false,()=>0);
+ const d=await ctrl.request('/api/admin/workspace',{revision:3,requestId:'new-request',data:existing.data});
+ assert.equal(d.revision,4);assert.equal(committed.revision,4);
+ console.log('PASS workspace transaction retries an empty speculative cache');
+})().catch(e=>{console.error(e);process.exitCode=1;});

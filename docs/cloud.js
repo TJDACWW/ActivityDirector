@@ -56,7 +56,18 @@
    if(url==='/api/player/leave'){await signOut();return ack;}
    if(url==='/api/screen/login')return ack;
    // Read only the assigned, current projection, never a private state snapshot from a response.
-   const s=await db.ref('ad/live/views/'+u.uid).once('value');view=s.val();viewKnown=true;
+   // Replies and views are committed together, but separate RTDB listeners may
+   // receive the reply first. Wait for the authoritative non-empty view rather
+   // than treating a cached null snapshot as a revoked seat.
+   if(!view||now()-view.stamp>26000){
+     await new Promise((resolve,reject)=>{
+       const r=db.ref('ad/live/views/'+u.uid);let timer;
+       const cleanup=()=>{clearTimeout(timer);r.off('value',cb);};
+       const cb=s=>{const v=s.val();if(v&&now()-v.stamp<=26000){view=v;viewKnown=true;cleanup();resolve();}};
+       timer=setTimeout(()=>{cleanup();reject(bad('Your request was accepted. Waiting for the room to synchronise; retry shortly.'));},12000);
+       r.on('value',cb,e=>{cleanup();reject(e);});
+     });
+   }
    return {...await current(u),...(ack.recoveryCode?{recoveryCode:ack.recoveryCode}:{})};
  }
  window.ADCloud={api:request,watch,pauseWatch,signOut,teacherLogin,joinUrl,configured,role};

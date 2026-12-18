@@ -76,7 +76,10 @@
      if(route==='/api/whoami')return{teacher:true,secure:true};
      if(route==='/api/admin/workspace'){
        if(body===undefined)return parse((await workspace.once('value')).val(),emptyWorkspace());
-       let result;const tx=await workspace.transaction(v=>{const out=execute({room:null,workspace:parse(v,emptyWorkspace())},identity,route,'POST',body);result=out;if(out.status>=400)return;return str(out.db.workspace);},undefined,false);
+       let result;const tx=await workspace.transaction(v=>{const out=execute({room:null,workspace:parse(v,emptyWorkspace())},identity,route,'POST',body);result=out;// A transaction may first see null before its local cache is populated.
+       // Return the unchanged value on conflict so Firebase verifies it against the server
+       // and retries with the actual current revision rather than aborting prematurely.
+       if(out.status>=400)return v;return str(out.db.workspace);},undefined,false);
        if(result?.status>=400){const e=bad(result.body.error,result.status);e.data=result.body;throw e;}if(!tx.committed)throw new Error('Workspace save was not acknowledged.');return result.body;
      }
      if(!route.startsWith('/api/admin/'))throw bad('Not permitted.',403);
