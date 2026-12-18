@@ -3,13 +3,15 @@
 // No live Firebase writes, no secrets, and no paid services.
 const assert=require('node:assert/strict'), crypto=require('node:crypto'),{performance}=require('node:perf_hooks');
 for(const f of ['crypto-browser','engine-browser','projection-browser','core-browser','authority'])require('../docs/'+f+'.js');
+// Advance a simulated classroom clock between games while retaining production rate limits.
+const systemNow=Date.now;let elapsed=0;Date.now=()=>systemNow()+elapsed;
 const {E}=ADEngine,{mutate}=ADAuthority,{execute,emptyWorkspace}=ADCore;
 const teacher={uid:'teacher-test',teacher:true,anonymous:false};let live,peakBytes=0,peakMs=0,processed=0,roomCode;
 const id=()=>crypto.randomUUID();
 function tx(route,body,expected=200){const t=performance.now();const batch=Object.keys(live?.inbox||{}).length;const out=mutate(live,teacher,route,body,Date.now());peakMs=Math.max(peakMs,performance.now()-t);live=JSON.parse(JSON.stringify(out.live));peakBytes=Math.max(peakBytes,Buffer.byteLength(JSON.stringify(live)));processed+=batch;assert.equal(out.result.status,expected,JSON.stringify(out.result.body).slice(0,200));return out.result.body;}
 function batch(requests){live.inbox||={};const expected=[];for(const {uid,kind,secret='',payload={},requestId=id(),status=200,created=Date.now()} of requests){live.inbox[uid]={id:requestId,kind,secret,payload:JSON.stringify(payload),created};expected.push({uid,requestId,status});}tx();return expected.map(x=>{const r=live.replies[x.uid];assert.equal(r?.id,x.requestId);assert.equal(r.status,x.status,JSON.stringify(r));return JSON.parse(r.value);});}
 function state(uid){assert.ok(live.views[uid],uid+' has no view');return JSON.parse(live.views[uid].value);}
-function game(game,n,round=0,level='B2',stage='play'){const a=E.byId[game],c=E.cleanConfig({level,students:n,resources:{paper:true,screen:true,print:true,private:true,phones:true,dice:true,extra:true}}),e={id:game,key:'key-'+game,seed:1234,theme:'christmas',minutes:Math.max(a.minTime,Math.min(30,a.maxTime))};return{id:'test-'+game,entries:[e],index:0,config:c,stage,status:'active',round:stage==='play'?E.makeRound(a,e,c,round):null,lessonTimer:{deadline:Date.now()+3600000},activityTimer:{deadline:Date.now()+1800000}}}
+function game(game,n,round=0,level='B2',stage='play',theme='christmas'){const a=E.byId[game],c=E.cleanConfig({level,theme,students:n,resources:{paper:true,screen:true,print:true,private:true,phones:true,dice:true,extra:true}}),e={id:game,key:'key-'+game,seed:1234,theme,minutes:Math.max(a.minTime,Math.min(30,a.maxTime))};return{id:'test-'+game,entries:[e],index:0,config:c,stage,status:'active',round:stage==='play'?E.makeRound(a,e,c,round):null,lessonTimer:{deadline:Date.now()+3600000},activityTimer:{deadline:Date.now()+1800000}}}
 function publish(s){const r=tx('/api/admin/room').room;return tx('/api/admin/publish',{revision:r.gameRevision,requestId:id(),session:s}).room;}
 const actor=(uid,act,value='',extra={},v=state(uid),status=200)=>({uid,kind:'action',status,payload:{act,value,revision:v.revision,nonce:v.nonce,requestId:id(),...extra}});
 const unprivileged=uid=>({uid,teacher:false,anonymous:true});
@@ -28,9 +30,22 @@ for(const n of [2,5,8,12]){
  assert.ok(!live.views['teacher-test']);tx('/api/admin/seat',undefined,403);
  batch([{uid:'display',kind:'display',secret:room.displayCode}]);expectDenied(students[0],'/api/admin/workspace');expectDenied(students[0],'/api/admin/room');expectDenied(students[0],'/api/admin/publish',{});
  // Every declared compatible game/level must construct every student view and public projector.
- for(const a of E.catalog.filter(a=>a.status!=='idea'&&n>=a.minPlayers&&n<=a.maxPlayers))for(const level of a.levels){
-   publish(game(a.id,n,0,level));for(const uid of students){const s=state(uid);assert.equal(s.status,'approved');assert.ok(!Object.hasOwn(s,'session'));assert.ok(!Object.hasOwn(s,'workspace'));JSON.stringify(s);projections++;}
+ for(const a of E.catalog.filter(a=>a.status!=='idea'&&n>=a.minPlayers&&n<=a.maxPlayers))for(const level of a.levels)for(const theme of ['general','christmas','newyear']){
+   publish(game(a.id,n,0,level,'play',theme));for(const uid of students){const s=state(uid);assert.equal(s.status,'approved');assert.ok(!Object.hasOwn(s,'session'));assert.ok(!Object.hasOwn(s,'workspace'));JSON.stringify(s);projections++;}
    const d=state('display');assert.equal(d.game.private,null);assert.equal(d.game.actions.length,0);assert.equal(d.game.form,null);assert.equal(d.game.clueForm,null);combos++;
+ }
+ for(const theme of ['general','christmas','newyear'])for(const gameId of Object.keys(E.editions.formats)){
+   elapsed+=65000;
+   const current=game(gameId,n,0,'A2','play',theme);
+   publish(current);
+   const twist=current.round.steps[1],driver=students.find(uid=>state(uid).game.actions.some(a=>a.act==='edition-reveal'));
+   assert(driver);assert(!JSON.stringify(state('display')).includes(twist),gameId+' '+twist+' '+JSON.stringify(state('display')));
+   const other=students.find(uid=>uid!==driver);
+   batch([actor(other,'edition-reveal','',{},state(other),403)]);
+   batch([actor(driver,'edition-reveal')]);
+   assert(state('display').game.lines.includes(twist));
+   batch([actor(driver,'new-round')]);assert.equal(state('display').game.round,2);
+   assert(state(other).game.actions.some(a=>a.act==='edition-reveal')||students.some(x=>x!==driver&&state(x).game.actions.some(a=>a.act==='edition-reveal')));
  }
  if(n>=4){
    publish(game('chameleon',n,0,'B2','intro'));

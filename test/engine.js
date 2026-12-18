@@ -6,7 +6,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname,'engine-source.js'),'utf8');
 const script = new vm.Script(source,{filename:'teacher-game-engine.js'});
 const noop=()=>{};
-const sandbox={document:{querySelector:()=>null,querySelectorAll:()=>[],addEventListener:noop},window:{scrollTo:noop},localStorage:{getItem:()=>null,setItem:noop},setInterval:noop,setTimeout:noop,clearTimeout:noop,console:{log:noop,warn:noop,error:noop}};
+const sandbox={document:{querySelector:()=>null,querySelectorAll:()=>[],addEventListener:noop},window:{scrollTo:noop,ADEditions:require('../docs/editions.js')},localStorage:{getItem:()=>null,setItem:noop},setInterval:noop,setTimeout:noop,clearTimeout:noop,console:{log:noop,warn:noop,error:noop}};
 vm.createContext(sandbox);script.runInContext(sandbox,{timeout:2000});
 // All game mutations reuse the original implementation, but never render private HTML.
 vm.runInContext('save=()=>{};render=()=>{};notify=()=>{};updateGame=()=>{};',sandbox);
