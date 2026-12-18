@@ -54,7 +54,6 @@
    if(!kinds[url])throw bad('Not permitted.',403);
    const ack=await submit(u,url,data||{});
    if(url==='/api/player/leave'){await signOut();return ack;}
-   if(url==='/api/screen/login')return ack;
    // Read only the assigned, current projection, never a private state snapshot from a response.
    // Replies and views are committed together, but separate RTDB listeners may
    // receive the reply first. Wait for the authoritative non-empty view rather
