@@ -60,6 +60,9 @@
    const ref=database.ref('ad/live'), workspace=database.ref('ad/workspace');
    const identity={uid:user.uid,teacher:true,anonymous:false};
    let busy=false,queued=false,stopped=false,off=null,timer=null;
+   // Keep the teacher workspace subscribed so subsequent transactions start with
+   // the acknowledged revision rather than a discarded speculative cache.
+   const keepWorkspace=()=>{};if(isController)workspace.on('value',keepWorkspace);
    const now=()=>Date.now()+clock();
    async function transact(route,body,process=true){
      let final;
@@ -72,7 +75,7 @@
      const inbox=ref.child('inbox');const cb=s=>{if(s.exists())pump();};inbox.on('value',cb);off=()=>inbox.off('value',cb);
      timer=setInterval(pump,8000);pump();
    }
-   return {stop(){stopped=true;if(off)off();clearInterval(timer);},async request(route,body){
+   return {stop(){stopped=true;if(off)off();if(isController)workspace.off('value',keepWorkspace);clearInterval(timer);},async request(route,body){
      if(route==='/api/whoami')return{teacher:true,secure:true};
      if(route==='/api/admin/workspace'){
        if(body===undefined)return parse((await workspace.once('value')).val(),emptyWorkspace());
