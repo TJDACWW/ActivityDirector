@@ -1,0 +1,46 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "ad": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider == 'github.com' && auth.uid == 'REPLACE_WITH_OWNER_FIREBASE_UID'",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider == 'github.com' && auth.uid == 'REPLACE_WITH_OWNER_FIREBASE_UID'",
+      "live": {
+        "views": {
+          "$uid": {
+            ".read": "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'anonymous' && (!data.exists() || (root.child('ad/live/grants').child($uid).child('expires').val() > now && root.child('ad/live/door/expires').val() > now))"
+          }
+        },
+        "replies": {
+          "$uid": {
+            ".read": "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'anonymous'"
+          }
+        },
+        "inbox": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'anonymous' && root.child('ad/live/door').child('expires').val() > now && !data.exists() && newData.exists() && ((root.child('ad/live/door').child('open').val() == true && newData.child('kind').val() == 'join' && newData.child('secret').val() == root.child('ad/live/door').child('code').val()) || (newData.child('kind').val() == 'recover' && newData.child('secret').val() == root.child('ad/live/door').child('code').val()) || (newData.child('kind').val() == 'display' && newData.child('secret').val() == root.child('ad/live/door').child('display').val()) || (root.child('ad/live/grants').child($uid).child('expires').val() > now && (root.child('ad/live/grants').child($uid).child('role').val() == 'player' && (newData.child('kind').val() == 'action' || newData.child('kind').val() == 'leave' || newData.child('kind').val() == 'ping') || root.child('ad/live/grants').child($uid).child('role').val() == 'pending' && (newData.child('kind').val() == 'leave' || newData.child('kind').val() == 'ping')))) && newData.child('created').val() <= now && newData.child('created').val() >= now - 10000",
+            ".validate": "newData.hasChildren(['id','kind','secret','payload','created'])",
+            "id": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{12,90}$/)"
+            },
+            "kind": {
+              ".validate": "newData.isString() && newData.val().matches(/^(join|recover|display|action|leave|ping)$/)"
+            },
+            "secret": {
+              ".validate": "newData.isString() && newData.val().length <= 64"
+            },
+            "payload": {
+              ".validate": "newData.isString() && newData.val().length <= 2500"
+            },
+            "created": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    }
+  }
+}
