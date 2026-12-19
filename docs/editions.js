@@ -201,9 +201,133 @@ const connections={
  ]
 };
 const focus={general:['book','pen','ruler','chair','key','bag'],christmas:['bell','star','glove','scarf','box','cake'],newyear:['clock','camera','hat','cup','phone','plate']};
-function tasksByTheme(deck,t){const first=deck.find(k=>k.startsWith(t+'-'));return first?[first,...deck.filter(k=>k!==first)]:deck;}
+function tasksByTheme(deck,t){const themed=deck.filter(k=>k.startsWith(t+'-')),ordinary=deck.filter(k=>!k.startsWith(t+'-')),out=[];while(themed.length||ordinary.length){if(themed.length)out.push(themed.shift());out.push(...ordinary.splice(0,2));}return out;}
 const duration=id=>({never:240,leftovers:240,tower:240,scatter:90,alibi:120,commercial:120,photo:120,expert:20,wrap:120}[id]||60);
-const api={connections,focus,tasksByTheme,duration,install,title,brief,mystery,stage,formats,topics,stories,polls,incidents,bids,extraDice,split,themesFor};
+
+// Second classroom pass. Content is kept here so the offline teacher, browser
+// controller and test engine use identical packs. No room/workspace migrations.
+const board=s=>s.split('|').map(g=>{const [label,words]=g.split(':');return [label,words.split(',')];});
+const connectionBoards={
+ general:{
+  easy:[
+   'Classroom stationery:pen,pencil,ruler,rubber|Fruit:apple,banana,pear,peach|Furniture:chair,desk,sofa,wardrobe|Sea animals:shark,dolphin,whale,octopus',
+   'Jobs:doctor,baker,pilot,plumber|Shapes:circle,square,triangle,rectangle|Weather:fog,rain,snow,hail|Kitchen appliances:kettle,oven,toaster,blender',
+   'Musical instruments:piano,drum,guitar,flute|Sports:tennis,hockey,rugby,cricket|Footwear:boots,sandals,trainers,slippers|Parts of a house:kitchen,bedroom,bathroom,hallway',
+   'Garden tools:spade,rake,hoe,trowel|School subjects:history,maths,geography,science|Birds:duck,owl,swan,eagle|Transport:bus,tram,taxi,train'
+  ],
+  hard:[
+   'Things you can draw:breath,conclusion,curtain,picture|Words after book:mark,shelf,shop,case|Ways of speaking quietly:whisper,murmur,mutter,mumble|Words before line:dead,head,base,finish',
+   'Words after over:time,coat,night,load|Ways to look:glance,stare,peer,gaze|Things you can miss:appointment,deadline,opportunity,train|Fabrics:cotton,wool,silk,linen',
+   'Words before board:notice,black,skate,key|Words after news:paper,stand,letter,room|Words expressing uncertainty:perhaps,possibly,maybe,conceivably|Types of disagreement:dispute,clash,quarrel,argument'
+  ]
+ },
+ christmas:{
+  easy:[
+   'Tree decorations:star,bauble,tinsel,angel|Wrapping supplies:paper,ribbon,tape,scissors|Winter clothes:coat,scarf,gloves,boots|Christmas dinner:turkey,potatoes,carrots,gravy',
+   'Cold weather:snow,frost,ice,sleet|Toys:doll,train,kite,puzzle|At the fireplace:log,ash,flame,smoke|Things to send by post:card,parcel,letter,postcard',
+   'In a choir:singer,song,voice,music|Desserts:pudding,cake,pie,ice cream|Tableware:fork,plate,glass,spoon|Winter activities:skating,skiing,sledging,snowboarding',
+   'Things to wear on your head:hat,helmet,hood,crown|Sweet snacks:chocolate,biscuit,toffee,fudge|Animals that pull sleds:reindeer,horse,dog,pony|Things that glow:candle,lantern,torch,light bulb'
+  ],
+  hard:[
+   'Words before bell:door,hand,sleigh,church|Words after snow:flake,ball,man,fall|Verbs for giving:donate,present,award,offer|Spices:cinnamon,nutmeg,clove,ginger',
+   'Words after gift:wrap,shop,card,box|Expressions of gratitude:thanks,appreciation,acknowledgement,gratitude|Verbs meaning conceal:hide,mask,disguise,camouflage|Things you can light:candle,lantern,fire,torch',
+   'Words before cake:fruit,sponge,cheese,cup|Words after winter:coat,sports,break,solstice|Ways to sing:hum,chant,croon,warble|Woollen clothing:jumper,cardigan,scarf,mittens'
+  ]
+ },
+ newyear:{
+  easy:[
+   'Months:January,March,July,December|Units of time:second,minute,hour,day|Party sounds:cheer,clap,whistle,bang|Buffet food:sandwich,pizza,crisps,olives',
+   'Transport home:taxi,train,bus,bike|Party decorations:balloon,banner,confetti,streamer|Musical instruments:drum,guitar,flute,piano|Drinks:tea,water,juice,milk',
+   'Things that tell the time:watch,clock,timer,hourglass|Ways to contact people:call,text,email,visit|Days of the week:Monday,Wednesday,Friday,Sunday|In the night sky:moon,star,planet,comet',
+   'People at a party:host,guest,DJ,waiter|Things to take photos with:phone,camera,tablet,webcam|New hobbies:painting,running,cooking,knitting|Party games:charades,quiz,bingo,karaoke'
+  ],
+  hard:[
+   'Words after time:zone,keeper,table,limit|Words before year:leap,gap,school,tax|Verbs meaning start:commence,launch,initiate,begin|Verbs meaning end:conclude,terminate,finish,cease',
+   'Words before party:dinner,search,political,birthday|Verbs expressing celebration:toast,applaud,cheer,congratulate|Words after mid:night,day,week,term|Things you can keep:promise,secret,diary,appointment',
+   'Words before clock:alarm,wall,cuckoo,grandfather|Words after fire:works,fighter,place,fly|Verbs for planning:arrange,schedule,organise,prepare|Verbs meaning improve:refine,enhance,upgrade,polish'
+  ]
+ }
+};
+function connectionPool(theme,ctx){
+ const p=connectionBoards[theme]||connectionBoards.general;
+ const advanced=['B2','C1'].includes(ctx.level)&&ctx.challenge!=='easy';
+ return (advanced?(ctx.challenge==='hard'?p.hard:[...p.easy,...p.hard]):p.easy).map(board);
+}
+const simpleStages={
+ loop:[
+  'You order a pizza.~The waiter brings a tiny pizza.|You want to buy a jacket.~It has six sleeves.|You ask for a room.~There is a parrot in the room.|You borrow a pen.~It writes only in red.',
+  'You wrap a present.~It starts making a noise.|You buy a Christmas tree.~It is only ten centimetres tall.|You ask for a Christmas cake.~The baker has made a cake for a dog.|You look for a gift.~Everything in the shop is blue.',
+  'You arrive at a party.~Everyone is wearing pyjamas.|You ask for a photo.~The camera takes a photo of the floor.|You plan a countdown.~The clock is two hours fast.|You make a New Year promise.~Your friend has made the opposite promise.'
+ ],
+ reverse:[
+  'apple · ball · orange~a book|pencil · fork · ruler~a plate|hat · coat · scarf~a watch|bus · taxi · train~a bicycle',
+  'bell · drum · piano~a star|box · bag · envelope~a cup|glove · sock · hat~a scarf|cake · biscuit · chocolate~an orange',
+  'clock · watch · phone~a calendar|balloon · bubble · ball~a box|song · dance · game~a photo|party hat · crown · helmet~a scarf'
+ ],
+ news:[
+  'A dog is waiting at the bus stop.~Its owner is the bus driver.|A school has no desks today.~The class is working in the garden.|A shop is giving away shoes.~They are for a school play.',
+  'A Christmas tree is in the middle of the road.~It fell off a van.|A gift is making a strange noise.~It is a toy bird.|A choir is singing outside a closed shop.~The shopkeeper asked for a surprise.',
+  'A party starts at breakfast time.~The guests work at night.|A town has two clocks with different times.~One clock is broken.|A person wears a party hat on the bus.~They are going to work at a party shop.'
+ ],
+ court:[
+  'A student takes the last biscuit.~They have not had lunch.|A shop will not sell a toy to a child.~The toy is broken.|A friend leaves a game early.~Their bus is about to leave.',
+  'A child opens a present early.~The label says it is for today.|A neighbour turns off the Christmas lights.~A bird is sleeping nearby.|A cook changes the dinner menu.~A guest cannot eat the old menu.',
+  'A guest leaves before midnight.~They start work at six.|A DJ stops the music.~Someone needs to hear an important message.|A friend changes the party plan.~The room is too small.'
+ ],
+ committee:[
+  'Plan a picnic. Food 3, drinks 2, ball 2, blanket 2, music 1.~It rains. Drop the ball or buy a tent for 2.|Plan a class party. Cake 3, games 2, music 2, drinks 2, cards 1.~The speaker breaks. Drop music or borrow a radio for 1.|Plan a day out. Bus 3, lunch 3, map 1, park 2, museum 3.~The museum is closed. Keep lunch and transport.',
+  'Plan a Christmas party. Cake 3, songs 1, games 2, cards 2, tree 3.~There is no room for a tree. Keep games and cards.|Plan a gift swap. Books 3, toys 3, cards 1, snacks 2, bags 1.~No gift bags. Choose cards or books instead.|Plan a Christmas show. Music 2, chairs 3, hats 1, lights 2, posters 1.~The lights fail. Buy candles for 1 or drop the lights.',
+  'Plan a New Year party. Food 3, drinks 2, music 2, games 2, hats 1.~The music stops. Keep food and games.|Plan a countdown. Clock 2, lights 2, signs 1, snacks 3, music 2.~The lights fail. Keep the clock and signs.|Plan a January club. Art 2, games 2, books 3, sport 3, tea 1.~It rains. Drop outdoor sport or move it inside for 1 extra.'
+ ]
+};
+function stagedPool(id,theme,ctx,prior){
+ const sets=simpleStages[id];if(!sets)return prior;
+ const accessible=split(edition(theme,sets));
+ return ctx.level==='A2'||ctx.challenge==='easy'?accessible:[...new Set([...prior,...accessible])];
+}
+const extraTasks={
+ general:[
+ ['Communication',60,'Choose a classroom object. Describe it with three clues. A partner guesses; then swap.','One point if each partner guesses within three clues. Do not name or point at the object.',[]],
+ ['Logic',90,'Choose three classroom objects. Find a new use for each. Your partner must explain which idea is best.','Three different objects and three different uses. Each partner gives a reason.',[]],
+ ['Construction',120,'Fold a paper bridge for a pencil. Tell your partner what to change before the second attempt.','Pencil stays above the desk for five seconds. No holding the bridge.',['paper']]
+ ],
+ christmas:[
+ ['Communication',60,'Describe an imaginary present without saying its name. A partner asks two questions, then guesses. Swap.','Both partners ask two questions and make a guess.',[]],
+ ['Memory',90,'Create a Christmas shopping list together: each person adds a new item and repeats the whole list.','One point for each item repeated in the right order. No writing.',[]],
+ ['Construction',120,'Make a paper gift bag that can hold two small paper balls. Explain each fold to a partner.','Bag holds both balls without being held for five seconds.',['paper']]
+ ],
+ newyear:[
+ ['Communication',60,'Invite your partner to a party. They must ask for the time, the place and what to bring. Swap.','Both partners ask for and remember all three details.',[]],
+ ['Memory',90,'One player names five things to do next year. A partner repeats them in reverse order. Then swap.','One point per item in the right position. No writing.',[]],
+ ['Construction',120,'Fold a party hat for a pencil. Tell a partner how to copy it without seeing yours.','Both hats stay on their pencils for five seconds.',['paper']]
+ ]
+};
+const extraPolls={
+ general:['Something people do when waiting for a bus|Check their phone|Look at the road|Talk|Read|Listen to music|Sit down','Something you might find in a school bag|Book|Pen|Pencil|Ruler|Lunch|Notebook','Something you do when it starts to rain|Open an umbrella|Put on a coat|Run|Go inside|Close windows|Check the weather','A place where you should be quiet|Library|Cinema|Hospital|Classroom|Museum|Theatre'],
+ christmas:['A smell you might notice at Christmas|Cinnamon|Orange|Pine|Chocolate|Ginger|Roast dinner','Something you might hear at a Christmas party|Music|Singing|Laughter|Bells|Talking|Clapping','A reason a present might be hard to find|Too expensive|Sold out|Wrong size|Too far away|Too late|No idea what to buy','Something you could make as a gift|Card|Cake|Scarf|Picture|Biscuits|Bracelet'],
+ newyear:['A reason to stay up late|Party|Film|Friends|Work|Travel|Fireworks','Something people might start in January|A course|A new job|A hobby|Exercise|A diary|A savings plan','Something that helps people remember a date|Calendar|Phone|Diary|Reminder|Note|Invitation','Something people do the day after a party|Sleep|Clean|Eat leftovers|Call friends|Look at photos|Rest']
+};
+function installSecondPass(args){
+ install(args);
+ const {byId,tasks}=args;
+ for(const t of themes)for(const [i,[cat,sec,task,test,materials]] of extraTasks[t].entries())
+  tasks.push({id:t+'-second-'+i,cat,sec,task,test,materials,theme:t,judge:'objective',mode:'pairs or teams'});
+ for(const t of themes)polls[t]=[...polls[t],...extraPolls[t].filter(p=>!polls[t].includes(p))];
+ // Existing task IDs remain valid for saved decks.
+ Object.assign(byId.task,{maxPlayers:12,autonomy:4,prep:'Choose a student timekeeper. In groups of 6–12, form teams of 2–4. Use only the materials shown; swap the timekeeper each task.'});
+ byId.task.rules=['Read the task aloud. Agree on a plan; everyone gives one idea.','Start the timer. Teams work at the same time.','Reveal the test. Teams check each other’s result and give one reason.','Choose a winner or play without points. Rotate roles for the next task.'];
+ Object.assign(byId.connections,{prep:'One shared board. In a group of 6 or more, discuss in pairs first. Rotate the player who submits a group.',rules:['Choose four words with one shared link. Say the link aloud before submitting.','A correct group reveals its link. A wrong group costs one of four attempts.','If you are one away, discuss which word to swap.','Solve four groups together. Change the speaker after each attempt.'],example:'Apple, banana, pear, peach: types of fruit.',support:['These are all …','This word also means …','It can go before …','Let’s swap … for …']});
+ Object.assign(byId.feud,{prep:'Choose two teams and a student host. The host checks answers privately. Rotate the host between questions. The points are game values, not survey results.',rules:['Teams alternate. Give one answer aloud after ten seconds of discussion.','The host accepts equivalent wording from the private answer list.','A repeated answer does not count: offer a different one.','Reveal an answer or mark a miss. After three misses or six answers, change question and host.']});
+ Object.assign(byId.dice,{rules:['Roll: a 1 loses all unbanked movement and passes the turn.','For any other roll, complete the short challenge to earn that roll’s spaces.','If you pass or fail, lose only this roll. If you have no unbanked spaces, the next team plays.','Bank your spaces or risk another roll. First to 24 wins. Rotate the speaker.'],example:'Roll 4, name three round things, then bank four spaces or risk another roll. If you fail with nothing banked, the next team plays.'});
+ // Keep each pair or small group speaking simultaneously rather than one long plenary.
+ Object.assign(byId.news,{prep:'Pairs: reporter and witness. Groups of three or four add a presenter and fact-checker. Everyone speaks; swap roles each round.'});
+ Object.assign(byId.court,{prep:'Pairs argue opposite sides. In groups of three or four, add a chair and witness. All groups discuss at once; swap sides after the reveal.'});
+ Object.assign(byId.committee,{prep:'Pairs or teams of 3–4. Give each person an item to defend. One checks the total; rotate that job each round.'});
+ Object.assign(byId.reverse,{prep:'Pairs or groups of three. Each person suggests a link before the group chooses one; swap the first speaker each round.'});
+ Object.assign(byId.loop,{prep:'Pairs play at the same time. If there is one extra student, they ask a follow-up question and swap in next round.'});
+}
+
+const api={connections,connectionPool,stagedPool,focus,tasksByTheme,duration,install:installSecondPass,title,brief,mystery,stage,formats,topics,stories,polls,incidents,bids,extraDice,split,themesFor};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.ADEditions=api;
 })(globalThis);
